@@ -18,6 +18,11 @@ export interface NsUserMinimalDTO {
   roleName: string
 }
 
+export interface NsResetPasswordDTO {
+  userName: string,
+  newPassword: string 
+}
+
 export type NsUserDetailedDTO = Omit<NsUserRegistrationDTO, 'password'> 
 
 @Route("officers")
@@ -97,5 +102,29 @@ export class NsUserController extends Controller {
     }
 
     return updateRes.value;
+  }
+
+  @Put('/passwords')
+  public async resetPassword(
+    @Body() body: NsResetPasswordDTO
+  ): Promise<boolean> {
+
+    const resetRes = await nsUserService.ResetPasswordByCoe(body.userName, body.newPassword)
+
+    if(! resetRes.success) {
+      switch(resetRes.error.cause) {
+        case "DbError":
+        case "ValidationError":
+        case "BussinessConstraintViolation":
+          throw new InternalServerError(resetRes.error.message);
+        case "NotFoundError":
+          throw new NotFoundError(resetRes.error.message);
+        case "PermissionError":
+        case "AuthenticationError":
+          throw new UnauthorizedError(resetRes.error.message);
+      }
+    }
+
+    return true;
   }
 }

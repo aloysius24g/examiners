@@ -25,6 +25,10 @@ export default function AppSidebar() {
         to: `/register/officer`,
         label: 'Create Officer Account'
       })
+      links.push({
+        to: `/password-reset/officer`,
+        label: 'Reset Password'
+      })
     }
   }
   

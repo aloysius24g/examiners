@@ -14,6 +14,7 @@ import { queryClient } from "./lib/queryClient";
 import { UserContextProvider } from "./components/user-context";
 import { ExaminerPasswordReset } from "./pages/ExaminerPasswordReset";
 import { ExaminerListFilterContext } from "./components/examiner-list-filter-context";
+import { OfficerPasswordReset } from "./pages/OfficerPasswordReset";
 
 export default function App() {
   return (
@@ -40,6 +41,8 @@ export default function App() {
 
         <Route path="/password-reset" element={<LoginLayout />} >
           <Route path="examiner" element={<ExaminerPasswordReset />}>
+          </Route>
+          <Route path="officer" element={<OfficerPasswordReset />}>
           </Route>
         </Route>
 

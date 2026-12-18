@@ -2,7 +2,7 @@ import { NsUserDetailedDTO, NsUserMinimalDTO, NsUserRegistrationDTO } from "../c
 import * as nsDal from "../dal/nsUserDal.js";
 import { ServiceError } from "../utils/serviceErrorAsValue.js";
 import bcrypt from "bcrypt";
-import { nsUserRegistrationSchema } from "../validators/nsUserValidators.js";
+import { nsPasswordResetSchema, nsUserRegistrationSchema } from "../validators/nsUserValidators.js";
 import { error, Result, success } from "../utils/result.js";
 import { getUserContext } from "../utils/userContext.js";
 import { abilitiesFor } from "./permissions.js";
@@ -146,4 +146,54 @@ export async function updateActiveStatus(id: number, active: boolean)
   };
 
   return success(updateRes.value);
+}
+
+export async function ResetPasswordByCoe(userName: string, newPassword: string)
+: Promise<Result<void, ServiceError>> {
+
+  const safeParams = nsPasswordResetSchema.safeParse(newPassword);
+
+  if(! safeParams.success) {
+    return error({
+      cause: 'ValidationError',
+      message: safeParams.error.issues.map(i => i.message).join('\n')
+    })
+  }
+  
+  const newPassHash = await bcrypt.hash(safeParams.data, 9);
+
+  const userContext = getUserContext();
+  if(userContext?.roleName !== 'coe') {
+    return error({
+      cause: 'PermissionError',
+      message: 'Not enough permission for reseting password.'
+    })
+  }
+
+  const updateRes = await nsDal.resetPassword(userName, newPassHash);
+  if(! updateRes.success) {
+    switch(updateRes.error.cause) {
+      case "ValidationError":
+      case "KnownRequestError":
+        return error({
+          cause: 'ValidationError',
+          message: updateRes.error.message
+        });
+      case "DuplicateRecord":
+      case "RecordNotFound":
+        return error({
+          cause: 'ValidationError',
+          message: 'User not found.'
+        });
+      case "ForeignKeyViolation":
+      case "UnknownRequestError":
+      case "DbUnAvailableError":
+        return error({
+          cause: 'DbError',
+          message: updateRes.error.message
+        });
+    }
+  };
+
+  return success(undefined);
 }

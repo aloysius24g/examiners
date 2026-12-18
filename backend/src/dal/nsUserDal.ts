@@ -100,8 +100,30 @@ export async function markIsActive(id: number, active: boolean) {
   }
 }
 
+async function resetPassword(userName: string, newPassHash: string) {
+  try {
+    await db.nsUser.update({
+      where: {
+        userName: userName
+      },
+      data: {
+        coreDetails: {
+          update: {
+            passHash: newPassHash
+          }
+        }
+      }
+  });
+  } catch(e) {
+    return prismaErrorAsValue(e);
+  } 
+
+  return success(undefined);
+}
+
 export {
   createNsUser,
   getNsUserByUserName,
-  getNsUserById
+  getNsUserById,
+  resetPassword
 }
