@@ -126,7 +126,8 @@ async function getTsUserBio(id: number) {
         },
         qpSettingDuties: true,
         scrutinyDuties: true,
-        practicalDuties: true
+        practicalDuties: true,
+        valuationDuties: true
       }
     }); 
 
@@ -162,7 +163,8 @@ async function getTsUserBio(id: number) {
       phdSpecialization: tsUser.phdSpecialization,
       qpSettingDuties: tsUser.qpSettingDuties,
       scrutinyDuties: tsUser.scrutinyDuties,
-      practicalDuties: tsUser.practicalDuties
+      practicalDuties: tsUser.practicalDuties,
+      valuationDuties: tsUser.valuationDuties
     });
   }catch(e) {
     return prismaErrorAsValue(e);

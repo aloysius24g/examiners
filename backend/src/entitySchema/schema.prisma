@@ -66,6 +66,7 @@ model TsUser {
   qpSettingDuties QPSettingDuties[]
   scrutinyDuties ScrutinyDuties[]
   practicalDuties PracticalDuties[]
+  valuationDuties ValuationDuties[]
 
   @@index([userId])
 }
@@ -170,4 +171,15 @@ model PracticalDuties {
   sem   Sem
   year String @db.Char(4)
   courseCode String @db.VarChar(10)
+}
+
+model ValuationDuties {
+  id String @id @default(cuid())
+  userId Int
+  tsUser TsUser @relation(fields: [userId], references: [userId])
+  sem   Sem
+  year String @db.Char(4)
+  dayCount Int
+
+  @@unique([userId, sem, year])
 }

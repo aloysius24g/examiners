@@ -53,6 +53,13 @@ export type ScrutinyDutyDTO = {
   questionCount: number,
 }
 
+export type ValuationDutyDTO = {
+  id: string,
+  sem: string,
+  year: string,
+  dayCount: number,
+}
+
 export type PracticalDutyDTO = QPDutyDTO;
 
 export type TsUserDetailedDTO = 
@@ -89,6 +96,7 @@ export type TsUserDetailedDTO =
     qpSettingDuties?: QPDutyDTO[]
     scrutinyDuties?: ScrutinyDutyDTO[]
     practicalDuties?: PracticalDutyDTO[]
+    valuationDuties?: ValuationDutyDTO[]
   }
 
 export type TsUserListDTO = (
@@ -657,6 +665,58 @@ export class TsUserController extends Controller {
     @Path() dutyId: string,
   ) {
     const deleteRes = await tsUserService.deletePracticalTask(id, dutyId);
+
+    if (!deleteRes.success) {
+      switch (deleteRes.error.cause) {
+        case "DbError":
+          throw new InternalServerError();
+        case "ValidationError":
+          throw new ValidationError(deleteRes.error.message);
+        case "BussinessConstraintViolation":
+          throw new ConflictError(deleteRes.error.message);
+        case "NotFoundError":
+          throw new NotFoundError(deleteRes.error.message);
+        case "PermissionError":
+        case "AuthenticationError":
+          throw new UnauthorizedError(deleteRes.error.message);
+      }
+    }
+
+    return deleteRes.value;
+  }
+
+  @Post('{id}/valuation-duties')
+  public async postValuationDuties(
+    @Path() id: number,
+    @Body() body: Omit<ValuationDutyDTO, 'id'>,
+  ) {
+    const createRes = await tsUserService.assignValuationTask(id, body);
+
+    if (!createRes.success) {
+      switch (createRes.error.cause) {
+        case "DbError":
+          throw new InternalServerError();
+        case "ValidationError":
+          throw new ValidationError(createRes.error.message);
+        case "BussinessConstraintViolation":
+          throw new ConflictError(createRes.error.message);
+        case "NotFoundError":
+          throw new NotFoundError(createRes.error.message);
+        case "PermissionError":
+        case "AuthenticationError":
+          throw new UnauthorizedError(createRes.error.message);
+      }
+    }
+
+    return createRes.value;
+  }
+
+  @Delete('{id}/valuation-duties/{dutyId}')
+  public async deleteValuationDuties(
+    @Path() id: number,
+    @Path() dutyId: string,
+  ) {
+    const deleteRes = await tsUserService.deleteValuationTask(id, dutyId);
 
     if (!deleteRes.success) {
       switch (deleteRes.error.cause) {

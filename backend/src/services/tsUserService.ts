@@ -1,4 +1,4 @@
-import { ContactDTO, ContactDTOWithOTP, PasswordResetDTO, PracticalDutyDTO, QPDutyDTO, ScrutinyDutyDTO, TsUserDetailedDTO, TsUserListDTO, TsUserMinimalDTO, TsUserRegistrationDTO, UpdatablePersonalInfoDTO, WorkPlaceDTO } from "../controllers/tsUserController.js";
+import { ContactDTO, ContactDTOWithOTP, PasswordResetDTO, PracticalDutyDTO, QPDutyDTO, ScrutinyDutyDTO, TsUserDetailedDTO, TsUserListDTO, TsUserMinimalDTO, TsUserRegistrationDTO, UpdatablePersonalInfoDTO, ValuationDutyDTO, WorkPlaceDTO } from "../controllers/tsUserController.js";
 import * as otpService from '../services/otpService.js';
 import { isExistNotUsedIdCardImage } from "../dal/idCardImageDal.js"
 import * as tsUserDal from "../dal/tsUserDal.js";
@@ -11,7 +11,7 @@ import bcrypt from "bcrypt";
 import { abilitiesFor } from "./permissions.js";
 import { CourseDTO } from "../controllers/courseController.js";
 import { courseListSchema } from "../validators/courseValidators.js";
-import { practicalDutySchema, qpSettingDutySchema, scrutinyDutySchema } from "../validators/dutyValidators.js";
+import { practicalDutySchema, qpSettingDutySchema, scrutinyDutySchema, valuationDutySchema } from "../validators/dutyValidators.js";
 import dutyDal from "../dal/dutyDal.js";
 
 export async function registerTsUser(params: TsUserRegistrationDTO): Promise<Result<TsUserMinimalDTO, ServiceError>> {
@@ -260,6 +260,12 @@ export async function getTsUser(id: number): Promise<Result<TsUserDetailedDTO, S
     ...(ability.can('view', 'practicalDuty') ?
         {
           practicalDuties: bioRequest.value.practicalDuties
+        }
+        : {}
+       ),
+    ...(ability.can('view', 'valuationDuty') ?
+        {
+          valuationDuties: bioRequest.value.valuationDuties
         }
         : {}
        ),
@@ -912,6 +918,10 @@ export async function assignQPTask(userId: number, duty: Omit<QPDutyDTO, 'id'>):
           message: mutRes.error.message
         })
       case "DuplicateRecord":
+        return error({
+          cause: 'BussinessConstraintViolation',
+          message: 'Duplicate duty found with same year and sem.'
+        })
       case "UnknownRequestError":
       case "DbUnAvailableError":
       return error({
@@ -1001,10 +1011,14 @@ export async function assignScrutinyTask(userId: number, duty: Omit<ScrutinyDuty
         message: mutRes.error.message
       })
       case "KnownRequestError":
-      case "DuplicateRecord": // comes if two appointment is provided to same person in a single exam.
         return error({
           cause: 'BussinessConstraintViolation',
           message: mutRes.error.message
+        })
+      case "DuplicateRecord": // comes if two appointment is provided to same person in a single exam.
+        return error({
+          cause: 'BussinessConstraintViolation',
+          message: 'Duplicate duty found with same year and sem.'
         })
       case "UnknownRequestError":
       case "DbUnAvailableError":
@@ -1033,6 +1047,104 @@ export async function deleteScrutinyTask(userId: number, dutyId: string):
 
   // dal mutation
   const mutRes = await dutyDal.deleteScrutinyDuty(userId, dutyId);
+  if(! mutRes.success) {
+    switch(mutRes.error.cause) {
+      case "KnownRequestError":
+        return error({
+          cause: 'BussinessConstraintViolation',
+          message: mutRes.error.message
+        })
+      case "RecordNotFound":
+      case "ForeignKeyViolation":
+      case "ValidationError":
+        return error({
+        cause: 'ValidationError',
+        message: mutRes.error.message
+      })
+      case "DuplicateRecord":
+      case "UnknownRequestError":
+      case "DbUnAvailableError":
+      return error({
+        cause: 'DbError',
+        message: mutRes.error.message
+      })
+    }
+  }
+
+  return success(mutRes.value.id);
+}
+
+export async function assignValuationTask(userId: number, duty: Omit<ValuationDutyDTO, 'id'>):
+  Promise<Result<ValuationDutyDTO, ServiceError>>{
+
+  // check if the input domain object is valid.
+  const safeParams = valuationDutySchema.safeParse(duty);
+
+  if(! safeParams.success) {
+    return error({
+      cause: 'ValidationError',
+      message: safeParams.error.issues.map(i => i.message).join('\n')
+    })
+  }
+
+  // check user permissions
+  const userContext = getUserContext();
+  const ability = abilitiesFor(userContext);
+  if(ability.cannot('create', 'valuationDuty')) {
+    return error({
+      cause: 'PermissionError',
+      message: 'User has not enough permission to assign valuation duty.'
+    })
+  }
+
+  // dal mutation
+  const mutRes = await dutyDal.createValuationDuty(userId, safeParams.data);
+  if(! mutRes.success) {
+    switch(mutRes.error.cause) {
+      case "ForeignKeyViolation":
+      case "RecordNotFound":
+      case "ValidationError":
+        return error({
+        cause: 'ValidationError',
+        message: mutRes.error.message
+      })
+      case "KnownRequestError":
+        return error({
+          cause: 'BussinessConstraintViolation',
+          message: mutRes.error.message
+        })
+      case "DuplicateRecord": // comes if two appointment is provided to same person in a single exam.
+        return error({
+          cause: 'BussinessConstraintViolation',
+          message: 'Duplicate duty found with same Year and Sem.' 
+        })
+      case "UnknownRequestError":
+      case "DbUnAvailableError":
+      return error({
+        cause: 'DbError',
+        message: mutRes.error.message
+      })
+    }
+  }
+
+  return success(mutRes.value);
+}
+
+export async function deleteValuationTask(userId: number, dutyId: string): 
+  Promise<Result<string, ServiceError>> {
+
+  // check user permissions
+  const userContext = getUserContext();
+  const ability = abilitiesFor(userContext);
+  if(ability.cannot('delete', 'valuationDuty')) {
+    return error({
+      cause: 'PermissionError',
+      message: 'User has no permission to remove valuation duty.'
+    })
+  }
+
+  // dal mutation
+  const mutRes = await dutyDal.deleteValuationDuty(userId, dutyId);
   if(! mutRes.success) {
     switch(mutRes.error.cause) {
       case "KnownRequestError":
@@ -1095,10 +1207,14 @@ export async function assignPracticalTask(userId: number, duty: Omit<PracticalDu
         message: mutRes.error.message
       })
       case "KnownRequestError":
-      case "DuplicateRecord": // comes if two appointment is provided to same person in a single exam.
         return error({
           cause: 'BussinessConstraintViolation',
           message: mutRes.error.message
+        })
+      case "DuplicateRecord": // comes if two appointment is provided to same person in a single exam.
+        return error({
+          cause: 'BussinessConstraintViolation',
+          message: 'Duplicate duty found with same year and sem.'
         })
       case "UnknownRequestError":
       case "DbUnAvailableError":

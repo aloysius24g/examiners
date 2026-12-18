@@ -21,6 +21,12 @@ interface PracticalDuty {
   courseCode: string
 }
 
+interface ValuationDuty {
+  sem: Sem
+  year: string
+  dayCount: number
+}
+
 async function createQPSettingDuty(userId: number, qpDuty: QPDuty) {
   try {
     const duty = await db.qPSettingDuties.create({
@@ -109,13 +115,43 @@ async function deletePracticalDuty(userId: number, dutyId: string) {
   }
 }
 
+async function createValuationDuty(userId: number, dutyAppointment: ValuationDuty) {
+  try {
+    const duty = await db.valuationDuties.create({
+      data: {
+        userId: userId,
+        ...dutyAppointment
+      }
+    });
+    return success(duty);
+  } catch(e) {
+    return prismaErrorAsValue(e);
+  }
+}
+
+async function deleteValuationDuty(userId: number, dutyId: string) {
+  try{
+    const duty = await db.valuationDuties.delete({
+      where: {
+        userId: userId,
+        id: dutyId
+      }
+    });
+    return success(duty);
+  }catch(e) {
+    return prismaErrorAsValue(e);
+  }
+}
+
 const dutyDal = {
   createQPSettingDuty,
   deleteQPSettingDuty,
   createScrutinyDuty,
   deleteScrutinyDuty,
   createPracticalDuty,
-  deletePracticalDuty
+  deletePracticalDuty,
+  createValuationDuty,
+  deleteValuationDuty
 };
 
 export default dutyDal;

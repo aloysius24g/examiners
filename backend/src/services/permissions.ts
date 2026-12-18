@@ -56,6 +56,7 @@ type Subjects =
 | 'qpSettingDuty'
 | 'scrutinyDuty'
 | 'practicalDuty'
+| 'valuationDuty'
 | ComplexSub
 
 //type AppAbility = MongoAbility<[Actions, Sub]>
@@ -101,6 +102,9 @@ export function abilitiesFor(user: UserContext | null) {
     }
     if(user?.roleName === 'dycoe-valuation') {
       ability.can('view', 'examiner', {preferredFor: {$in: ['examinerValuation']}})
+      ability.can('create', 'valuationDuty')
+      ability.can('view', 'valuationDuty')
+      ability.can('delete', 'valuationDuty')
     }
     if(user?.roleName === 'coe') {
       ability.can('create', 'officer')

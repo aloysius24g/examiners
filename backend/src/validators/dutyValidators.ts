@@ -12,4 +12,10 @@ export const scrutinyDutySchema = z.object({
   questionCount: z.number().min(1, 'minimum of 1 question should be assigned in an scrutiny appointment.')
 })
 
+export const valuationDutySchema = z.object({
+  sem: z.enum(['odd', 'even'], `semester cycle should either be 'odd' or 'even'`),
+  year: z.string().regex(/[0-9]{4}/, 'year should be 4 digit.'),
+  dayCount: z.number().min(1, 'minimum of 1 day should be assigned in an valuation appointment.')
+})
+
 export const practicalDutySchema = qpSettingDutySchema; // same thing.

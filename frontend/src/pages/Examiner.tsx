@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
-import type { ContactDTO, WorkPlaceDTO, QPDutyDTO, ScrutinyDutyDTO, PracticalDutyDTO } from '../../../backend/src/controllers/tsUserController';
+import type { ContactDTO, WorkPlaceDTO, QPDutyDTO, ScrutinyDutyDTO, PracticalDutyDTO, ValuationDutyDTO } from '../../../backend/src/controllers/tsUserController';
 import type { TsUserDetailedDTO, UpdatablePersonalInfoDTO } from '../../../backend/src/controllers/tsUserController';
 import type { CourseDTO } from "../../../backend/src/controllers/courseController";
 import { Switch } from "@/components/ui/switch";
@@ -47,7 +47,7 @@ export const prefOptions = [
   {label: 'Valuation Examiner', value:'examinerValuation'},
 ]
 
-const DUTIES = ['qpSettingDuty', 'scrutinyDuty', 'practicalDuty'] as const;
+const DUTIES = ['qpSettingDuty', 'scrutinyDuty', 'practicalDuty', 'valuationDuty'] as const;
 
 export function wordCase(content: string) {
   let formatted = '';
@@ -1288,6 +1288,96 @@ function AssignScrutinyDutyDialog() {
   </Dialog>
 }
 
+function AssignValuationDutyDialog() {
+
+  const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [year, setYear] = useState<number>(new Date().getFullYear());
+  const [semCycle, setSemCycle] = useState<string>(new Date().getMonth() > 6 ? 'odd': 'even');
+  const [dayCount, setDayCount] = useState<number>(3);
+
+  const { id } = useParams();
+
+  const assignDutyMut = useMutation({
+    mutationFn: async (v: Omit<ValuationDutyDTO, 'id'>) => {
+      const res = await apiClient.post<ValuationDutyDTO>(`/examiners/${id}/valuation-duties`, v);
+      return res.data;
+    } 
+  })
+
+  const handleSubmit = () => {
+    const mutPromise = assignDutyMut.mutateAsync({
+      year: year.toString(), 
+      sem: semCycle,
+      dayCount: dayCount
+    });
+    toast.promise(mutPromise, {
+      loading: 'Assigning.',
+      success: 'Assigned.',
+      error: (e) => e.response?.data?.message ?? 'something went wrong, cant assign duty.',
+    })
+    mutPromise.then(() => queryClient.invalidateQueries({queryKey: ['examiner', id]}));
+    mutPromise.then(() => setIsEditorOpen(false));
+  }
+
+  return <Dialog open={isEditorOpen} onOpenChange={setIsEditorOpen} >
+    <DialogTrigger asChild>
+        <Button>
+          <Pencil/>
+          Assign
+        </Button>
+    </DialogTrigger>
+    <DialogContent className="sm:max-w-[50vw]">
+      <DialogHeader>
+        <DialogTitle>
+          Assign Duty
+        </DialogTitle>
+      </DialogHeader>
+      <form className="space-y-3 p-3 max-h-[70vh] overflow-y-scroll relative no-scrollbar"
+        onSubmit={e => {
+          e.preventDefault();
+          handleSubmit();
+        }}
+      >
+        <Label htmlFor=''>Semester Cycle</Label>
+        <Select name='semCycle' value={semCycle} onValueChange={setSemCycle}>
+          <SelectTrigger id='semCycle'>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value='odd'>
+              Nov./Dec.
+            </SelectItem>
+            <SelectItem value='even'>
+              April/May
+            </SelectItem>
+          </SelectContent>
+        </Select>
+        <Label htmlFor='year'>Year</Label>
+        <Input
+          id='year'
+          type='number'
+          value={year === 0 ? NaN : year}
+          onChange={e => setYear(Number(e.target.value))}
+        >
+        </Input>
+        <Label htmlFor='questionCount'>Question Count</Label>
+        <Input
+          type='number'
+          id='questionCount'
+          value={dayCount}
+          onChange={e => setDayCount(Number(e.target.value))}
+        >
+        </Input>
+      </form>
+      <DialogFooter>
+        <Button onClick={() => handleSubmit()} disabled={assignDutyMut.isPending}>
+          Save
+        </Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
+}
+
 function AssignPracticalDutyDialog() {
 
   const [isEditorOpen, setIsEditorOpen] = useState(false);
@@ -1527,6 +1617,13 @@ export function DutyTabs() {
     } 
   })
 
+  const valuationdutyDeleteMut = useMutation({
+    mutationFn: async (v: {dutyId: string}) => {
+      const res = await apiClient.delete<ValuationDutyDTO>(`/examiners/${id}/valuation-duties/${v.dutyId}`)
+      return res.data;
+    } 
+  })
+
   if(query.isLoading) {
     return <h1>Loading...</h1>
   }
@@ -1549,6 +1646,9 @@ export function DutyTabs() {
       }
       {ability.can('view', 'practicalDuty') &&
         <TabsTrigger value="practicalDuty">Practical Duties</TabsTrigger>
+      }
+      {ability.can('view', 'valuationDuty') &&
+        <TabsTrigger value="valuationDuty">Valuation Duties</TabsTrigger>
       }
       </TabsList>
 
@@ -1648,6 +1748,56 @@ export function DutyTabs() {
         <div className="flex justify-end px-2 py-2 bg-secondary rounded-b-(--radius) mt-2">
         { ability.can('create', 'qpSettingDuty') &&
           <AssignScrutinyDutyDialog />
+        }
+        </div>
+      </TabsContent>
+
+      <TabsContent value="valuationDuty">
+        {/*Valuation Assignment*/}
+        { ability.can('view', 'valuationDuty') && (query.data.valuationDuties) &&
+          <div className="space-y-2 max-h-100 overflow-y-scroll max-w-260 mx-auto px-1">
+              {
+                (query.data.valuationDuties.length === 0)
+                && <div className='text-destructive ml-3'>no duty assigned</div>
+              }
+              {query.data.valuationDuties && query.data.valuationDuties
+                .sort((a,b) => {
+                  const res = Number(b.year) - Number(a.year)
+                  // same year
+                  if(res === 0) {
+                    return a.sem > b.sem ? -1 : 1;
+                  }
+                  return res;
+                })
+                .map(duty => 
+                  <div key={duty.id} className="px-2 py-1 flex justify-between bg-secondary rounded-(--radius)">
+                    <div className='content-center'>
+                      {duty.sem === 'odd' && 'Nov./Dec.'}
+                      {duty.sem === 'even' && 'April/May'}
+                    </div>
+                    <div className='content-center'>
+                      {duty.year}
+                    </div>
+                    <div className='content-center'>
+                      {duty.dayCount}
+                    </div>
+                    <ConfirmPopup confirmCb={() => {
+                      const mP = valuationdutyDeleteMut.mutateAsync({dutyId: duty.id});
+                      toast.promise(mP, {
+                        loading: 'deleting duty.',
+                        success: 'duty deleted.',
+                        error: (e) => e.response?.data?.message ?? 'Cant delete Duty.',
+                      })
+                      mP.then(() => queryClient.invalidateQueries({queryKey: ['examiner', id]}))
+                    }} />
+                  </div>
+                )
+              }
+          </div>
+        }
+        <div className="flex justify-end px-2 py-2 bg-secondary rounded-b-(--radius) mt-2">
+        { ability.can('create', 'valuationDuty') &&
+          <AssignValuationDutyDialog />
         }
         </div>
       </TabsContent>
