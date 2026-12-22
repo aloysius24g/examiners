@@ -24,6 +24,7 @@ import { useMutation } from '@tanstack/react-query';
 import type { TsUserRegistrationDTO } from '../../../backend/src/controllers/tsUserController';
 import apiClient from '@/lib/axiosClient';
 import { useNavigate } from 'react-router-dom';
+import { AxiosError } from 'axios';
 
 export default function RegisterExaminer() {
   const [passVisible, setPassVisible] = useState(false); 
@@ -62,41 +63,52 @@ export default function RegisterExaminer() {
     },
     validationSchema: registrationFormSchema,
     onSubmit: async(vo) => {
-      //TODO
-      //messy register handler. imporve this
-      const v = registrationFormSchema.cast(vo);
-      
-      if(! v.idCardImage) {
-        return toast.error('Upload id card image.');
+        //TODO
+        //messy register handler. imporve this
+        try {
+            const v = registrationFormSchema.cast(vo);
+
+            if(! v.idCardImage) {
+                toast.error('Upload id card image.');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', v.idCardImage);
+            const res = await fetch(`${import.meta.env.VITE_API_URL}/id-card-image`, {
+                method: 'POST',
+                body: formData
+            })
+            if(! res.ok) {
+                toast.error('Cannot upload image.');
+                return;
+            }
+            const { fileName } = await res.json();
+
+            const { idCardImage, acknoledgement, ...fields} = v;
+            const payload: TsUserRegistrationDTO = {...fields, idCardImageFileName: fileName as string}
+
+            //ATTENTION
+            // cant get yup to tranform empty string to null. so doing it here
+            payload.aicteNo = payload.aicteNo === '' ? null : payload.aicteNo
+            payload.annaUnivNo = payload.annaUnivNo === '' ? null : payload.annaUnivNo;
+            payload.phdSpecialization = payload.phdSpecialization === '' ? null : payload.phdSpecialization;
+
+            const mutP = mut.mutateAsync(payload)
+            toast.promise(mutP, {
+                loading: 'Registering...',
+                success: 'Registered Successfully.',
+                error: (e) => e.response?.data?.message ?? 'something went wrong',
+            })
+            await mutP.then(() => navigate('/login/examiner'))
+      } catch(error) {
+          if(error instanceof AxiosError) {return} // :(
+          toast.error(
+              error instanceof Error
+                  ? error.message
+                  : 'Registration failed. Please try again.'
+          );
       }
-
-      const formData = new FormData();
-      formData.append('file', v.idCardImage);
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/id-card-image`, {
-        method: 'POST',
-        body: formData
-      })
-      if(res.status !== 201) {
-        return toast.error('Cannot upload image.');
-      }
-      const { fileName } = await res.json();
-
-      const { idCardImage, acknoledgement, ...fields} = v;
-      const payload: TsUserRegistrationDTO = {...fields, idCardImageFileName: fileName as string}
-
-      //ATTENTION
-      // cant get yup to tranform empty string to null. so doing it here
-      payload.aicteNo = payload.aicteNo === '' ? null : payload.aicteNo
-      payload.annaUnivNo = payload.annaUnivNo === '' ? null : payload.annaUnivNo;
-      payload.phdSpecialization = payload.phdSpecialization === '' ? null : payload.phdSpecialization;
-
-      const mutP = mut.mutateAsync(payload)
-      toast.promise(mutP, {
-        loading: 'Registering...',
-        success: 'Registered Successfully.',
-        error: (e) => e.response?.data?.message ?? 'something went wrong',
-      })
-      await mutP.then(() => navigate('/login/examiner'))
     }
   });
   return (
@@ -352,14 +364,14 @@ export default function RegisterExaminer() {
 
                 <div className="space-y-2">
                   <div className="flex">
-                    <Label htmlFor="collegeIdCard">College Id Card Image</Label>
+                    <Label htmlFor="collegeIdCard">College Id Card Image (Image Format)</Label>
                     <Popover>
                       <PopoverTrigger>
                           <Info className='size-4 mx-1' />
                       </PopoverTrigger>
                       <PopoverContent align="start" side="right">
                         <p>
-                        Upload a clear image of the ID card provided by your institution.
+                        Upload a clear image of the ID card provided by your institution. Image formats only
                         </p>
                       </PopoverContent>
                     </Popover>

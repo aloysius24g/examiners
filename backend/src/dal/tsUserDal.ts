@@ -609,7 +609,8 @@ export async function getTsUsers() {
           select : {
             qpSettingDuties: true,
             scrutinyDuties: true,
-            practicalDuties: true
+            practicalDuties: true,
+            valuationDuties: true,
           }
         }
       }

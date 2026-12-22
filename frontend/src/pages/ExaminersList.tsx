@@ -5,10 +5,9 @@ import { abilitiesFor } from "@/permissions";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
-import { Popover, PopoverContent, PopoverTrigger, } from "@/components/ui/popover"
 
 import type { TsUserListDTO } from '../../../backend/src/controllers/tsUserController';
-import { ChevronDown, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { useFormik } from "formik";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -275,6 +274,7 @@ export default function ExaminersList() {
                 qpSettingDutiesCount={examiner.qpSettingDutiesCount}
                 scrutinyDutiesCount={examiner.scrutinyDutiesCount}
                 practicalDutiesCount={examiner.practicalDutiesCount}
+                valuationDutiesCount={examiner.valuationDutiesCount}
               />
 
               {isMobile && <p className="flex items-center">Open</p>}
@@ -303,30 +303,10 @@ export default function ExaminersList() {
 type DutyCount = {
   qpSettingDutiesCount?: number,
   scrutinyDutiesCount?: number,
-  practicalDutiesCount?: number
+  practicalDutiesCount?: number,
+  valuationDutiesCount?: number
 }
 
-// Popover is disliked by coe.
-// @ts-ignore
-function DutyCountPopOver(dutyCount: DutyCount) {
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button className="rounded-md px-4 py-2 flex justify-center">
-          <ChevronDown />
-        </button>
-      </PopoverTrigger>
-
-      <PopoverContent className="w-auto">
-        <div className="space-y-2">
-        {dutyCount.qpSettingDutiesCount?.toString() ? <p>No. of Question Paper Setting Appointments: {dutyCount.qpSettingDutiesCount}</p> : ''}
-        {dutyCount.scrutinyDutiesCount?.toString() ? <p>No. of Scrutiny Appointments: {dutyCount.scrutinyDutiesCount}</p> : ''}
-        {dutyCount.practicalDutiesCount?.toString() ? <p>No. of Practical Appointments: {dutyCount.practicalDutiesCount}</p> : ''}
-        </div>
-      </PopoverContent>
-    </Popover>
-  )
-}
 // so using simple flex container to display
 function DutyCountDisplay(dutyCount: DutyCount) {
   return <div className="flex flex-col justify-center">
@@ -351,6 +331,14 @@ function DutyCountDisplay(dutyCount: DutyCount) {
         <span>Prac: </span>
         <span>
           {dutyCount.practicalDutiesCount}
+        </span>
+      </div>
+    }
+    {dutyCount.valuationDutiesCount?.toString() &&
+      <div className="flex justify-between">
+        <span>Valu: </span>
+        <span>
+          {dutyCount.valuationDutiesCount}
         </span>
       </div>
     }

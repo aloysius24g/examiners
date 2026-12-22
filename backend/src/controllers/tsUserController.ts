@@ -113,6 +113,7 @@ export type TsUserListDTO = (
     qpSettingDutiesCount?: number,
     scrutinyDutiesCount?: number,
     practicalDutiesCount?: number,
+    valuationDutiesCount?: number,
     id: number,
     bio : Omit<
       TsUserDetailedDTO["bio"], 

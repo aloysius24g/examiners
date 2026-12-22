@@ -379,6 +379,11 @@ export async function getTsUsers():
             practicalDutiesCount: raw._count.practicalDuties // lazy writing on dal layer lol
           } : {}
          ),
+      ...(ability.can('view', 'valuationDuty') ?
+          {
+            valuationDutiesCount: raw._count.valuationDuties // lazy writing on dal layer lol
+          } : {}
+         ),
       
       // internal fields
       ...(ability.can('view', 'examinerPrivateFields') ?
